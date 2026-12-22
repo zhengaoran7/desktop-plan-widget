@@ -1,0 +1,67 @@
+{
+  "tasks": [
+    {
+      "id": "a1b2c3d4",
+      "text": "写周报",
+      "done": false,
+      "section": "today",
+      "priority": 3,
+      "time_slot": "morning",
+      "due": "2027-01-10",
+      "note": "本周完成功能\n下周计划",
+      "created": "2026-01-05T09:00:00"
+    },
+    {
+      "id": "e5f6a7b8",
+      "text": "三个月学完异步编程",
+      "done": false,
+      "section": "plan",
+      "priority": 4,
+      "time_slot": "afternoon",
+      "due": "2027-04-01",
+      "note": "",
+      "created": "2026-01-05T09:01:00"
+    },
+    {
+      "id": "c9d0e1f2",
+      "text": "示例备忘：快递单号 123456",
+      "done": false,
+      "section": "memo",
+      "priority": 1,
+      "time_slot": "morning",
+      "due": "",
+      "note": "",
+      "created": "2026-01-05T09:02:00"
+    }
+  ],
+  "countdowns": [
+    {
+      "id": "1a2b3c4d",
+      "title": "示例倒数日",
+      "date": "2027-02-17",
+      "mode": "down",
+      "note": "提前订票",
+      "created": "2026-01-05T09:03:00"
+    },
+    {
+      "id": "5e6f7a8b",
+      "title": "示例纪念日",
+      "date": "2024-07-01",
+      "mode": "up",
+      "note": "",
+      "created": "2026-01-05T09:04:00"
+    }
+  ],
+  "settings": {
+    "x": null,
+    "y": null,
+    "width": 328,
+    "height": 480,
+    "opacity": 0.96,
+    "pin": "top",
+    "locked": false,
+    "show_completed": true,
+    "section": "today",
+    "today_sort": "priority"
+  }
+}
