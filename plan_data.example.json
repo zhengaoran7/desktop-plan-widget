@@ -166,6 +166,7 @@
     "locked": false,
     "show_completed": true,
     "section": "today",
-    "today_sort": "time"
+    "today_sort": "time",
+    "language": "zh"
   }
 }

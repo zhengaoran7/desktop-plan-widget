@@ -13,24 +13,17 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import messagebox
 
+import i18n
 from todo_store import (
-    COUNTDOWN_MODE_LABELS,
     DEFAULT_SECTION,
-    DEFAULT_TIME_SLOT,
     MAX_HEIGHT,
     MAX_OPACITY,
     MAX_WIDTH,
     MIN_HEIGHT,
     MIN_OPACITY,
     MIN_WIDTH,
-    SECTIONS,
     SECTION_KEYS,
-    SECTION_LABELS,
-    TASK_SECTION_KEYS,
-    TASK_SECTIONS,
-    TIME_SLOTS,
     TIME_SLOT_KEYS,
-    TIME_SLOT_LABELS,
     TodoStore,
     countdown_display,
     days_until,
@@ -59,16 +52,8 @@ SECTION_COLORS = {        # 分区的强调色
     "countdown": "#5EEAD4",
 }
 SECTION_GLYPHS = {"today": "☀", "plan": "⚑", "memo": "✎", "ddl": "⌛", "countdown": "◷"}
-# 窗口很窄时 Tab 使用的短名称
-SHORT_TAB_LABELS = {
-    "today": "今日",
-    "plan": "计划",
-    "memo": "备忘",
-    "ddl": "DDL",
-    "countdown": "倒数",
-}
 
-# 重要程度：1~5 星对应的主题色 / 行底色混合比例 / 文案
+# 重要程度：1~5 星对应的主题色 / 行底色混合比例
 PRIORITY_COLORS = {
     1: "#9AA8C2",   # 灰蓝 · 一般
     2: "#4DA3FF",   # 蓝 · 较重要
@@ -78,7 +63,6 @@ PRIORITY_COLORS = {
 }
 # 色块叠加比例：一星也要明显可见，星级越高越浓（同时保持浅色文字的高对比）
 PRIORITY_TINTS = {1: 0.16, 2: 0.15, 3: 0.17, 4: 0.20, 5: 0.24}
-PRIORITY_LABELS = {1: "一般", 2: "较重要", 3: "重要", 4: "很重要", 5: "最重要"}
 PRIORITY_MAX = 5
 
 # 今日待办「按时间」布局：上午 / 下午 / 晚上 三个板块
@@ -148,17 +132,8 @@ def _rounded_rect(canvas: tk.Canvas, x0, y0, x1, y1, r, fill, outline="", width=
         pts, smooth=True, splinesteps=12, fill=fill, outline=outline, width=width, tags=tags,
     )
 
-WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-PIN_LABELS = {"top": "置顶", "desktop": "桌面", "normal": "普通"}
-
-# 各分区空状态提示：(分区里还没有任何任务, 有任务但都被隐藏了)
-EMPTY_MESSAGES = {
-    "today": ("还没有今日待办，先添加一项吧", "当前没有待办，太棒了"),
-    "plan": ("还没有长期计划，添加一条计划吧", "计划都完成了，真不错"),
-    "memo": ("备忘录是空的，记点什么吧", "当前没有可显示的备忘录"),
-    "ddl": ("还没有 DDL，在任务下方点「＋ DDL」设置截止日期", "当前没有待截止的 DDL"),
-    "countdown": ("还没有倒数日，输入名称记录一个重要日子吧", "当前没有可显示的倒数日"),
-}
+# 窗口很窄时 Tab 使用的短名称、星期、置顶按钮、空状态提示等文案
+# 统一由 i18n 模块按当前语言提供（见 i18n.py）。
 
 _USER32 = None
 _USER32_READY = False
@@ -645,6 +620,14 @@ class OptionChip(tk.Canvas):
         self._selected = bool(selected)
         self._redraw()
 
+    def set_text(self, text: str) -> None:
+        self._text = text
+        try:
+            self.configure(width=self._font.measure(text) + 26)
+        except tk.TclError:
+            pass
+        self._redraw()
+
     def _set_hover(self, hover: bool) -> None:
         self._hover = hover
         self._redraw()
@@ -865,6 +848,84 @@ class PlanApp(tk.Tk):
         except tk.TclError:
             pass
 
+    # ------------------------------------------------------------ 语言
+    def _lang(self) -> str:
+        return i18n.normalize_language(self.store.settings.get("language"))
+
+    def _t(self, key: str, **kwargs) -> str:
+        return i18n.tr(self._lang(), key, **kwargs)
+
+    def _plural_t(self, key: str, n: int, **kwargs) -> str:
+        """英文单复数：n == 1 时使用 `key_one` 文案。"""
+        if self._lang() == "en" and n == 1:
+            key += "_one"
+        return self._t(key, n=n, **kwargs)
+
+    def _priority_label(self, level: int) -> str:
+        return i18n.priority_label(self._lang(), level)
+
+    def _header_button_widths(self) -> tuple[int, int, int]:
+        lang = self._lang()
+        if lang != "en":
+            return 42, 42, 42
+        pin_text = i18n.pin_short_label(lang, self.store.settings["pin"])
+        lock_text = self._t("btn_locked") if self.store.settings["locked"] else self._t("btn_lock")
+        gear_text = self._t("btn_settings")
+        try:
+            measure = self.ft_btn.measure
+        except AttributeError:
+            return 42, 42, 54
+        return (
+            max(36, measure(pin_text) + 8),
+            max(36, measure(lock_text) + 8),
+            max(54, measure(gear_text) + 8),
+        )
+
+    def _update_header_button_widths(self) -> None:
+        pin_w, lock_w, gear_w = self._header_button_widths()
+        try:
+            self.pin_btn.configure(width=pin_w)
+            self.lock_btn.configure(width=lock_w)
+            self.gear_btn.configure(width=gear_w)
+        except tk.TclError:
+            pass
+
+    def _apply_language(self) -> None:
+        """语言切换后更新只构建一次的静态控件文案。"""
+        if not self.ui_exists():
+            return
+        lang = self._lang()
+        try:
+            self.title_lbl.configure(text=self._t("app_title"))
+            self._update_header_button_widths()
+            self.pin_btn.set_state(i18n.pin_short_label(lang, self.store.settings["pin"]))
+            self.lock_btn.set_state(
+                self._t("btn_locked") if self.store.settings["locked"] else self._t("btn_lock")
+            )
+            self.gear_btn.set_state(self._t("btn_settings"))
+            self.sort_title_lbl.configure(text=self._t("sort_title"))
+            self._sort_chips["priority"].set_text(self._t("sort_priority"))
+            self._sort_chips["time"].set_text(self._t("sort_time"))
+            self.priority_title_lbl.configure(text=self._t("priority_title"))
+            self._set_new_priority(self._new_priority)
+            if self._placeholder_on:
+                self._reset_input()
+        except tk.TclError:
+            pass
+
+    def _set_language(self, lang: str) -> None:
+        lang = i18n.normalize_language(lang)
+        if self.store.settings.get("language", i18n.DEFAULT_LANGUAGE) == lang:
+            return
+        self._close_aux_panel()
+        self._commit_pending_edit()
+        self._editing_id = None
+        self.store.set_setting("language", lang)
+        self._apply_language()
+        self.refresh()
+        if self._settings_open:
+            self._build_settings_panel()
+
     # ------------------------------------------------------------ 界面构建
     def _label_button(
         self,
@@ -912,7 +973,7 @@ class PlanApp(tk.Tk):
 
         left = tk.Frame(self.header, bg=BG)
         left.pack(side="left", anchor="n")
-        self.title_lbl = tk.Label(left, text="计划表", bg=BG, fg=TEXT,
+        self.title_lbl = tk.Label(left, text=self._t("app_title"), bg=BG, fg=TEXT,
                                   font=self.ft_title, anchor="w")
         self.title_lbl.pack(anchor="w")
         self.date_lbl = tk.Label(left, text="", bg=BG, fg=DIM,
@@ -921,11 +982,17 @@ class PlanApp(tk.Tk):
 
         right = tk.Frame(self.header, bg=BG)
         right.pack(side="right", anchor="n", pady=(4, 0))
-        self.pin_btn = PillButton(right, "置顶", self._toggle_pin, self.ft_btn)
+        pin_w, lock_w, gear_w = self._header_button_widths()
+        self.pin_btn = PillButton(
+            right, i18n.pin_short_label(self._lang(), self.store.settings["pin"]),
+            self._toggle_pin, self.ft_btn, width=pin_w,
+        )
         self.pin_btn.pack(side="left", padx=(0, 4))
-        self.lock_btn = PillButton(right, "锁定", self._toggle_lock, self.ft_btn)
+        self.lock_btn = PillButton(right, self._t("btn_lock"), self._toggle_lock, self.ft_btn,
+                                   width=lock_w)
         self.lock_btn.pack(side="left", padx=(0, 4))
-        self.gear_btn = PillButton(right, "设置", self._toggle_settings, self.ft_btn)
+        self.gear_btn = PillButton(right, self._t("btn_settings"), self._toggle_settings,
+                                   self.ft_btn, width=gear_w)
         self.gear_btn.pack(side="left")
 
         # ---- 完成进度条（圆角轨道 + 分区色填充）
@@ -938,7 +1005,8 @@ class PlanApp(tk.Tk):
         self.tabs_frame.pack(fill="x", padx=14, pady=(2, 0))
         self._tabs_show_counts = True
         self.tab_widgets: dict[str, SectionTab] = {}
-        for col, (key, label) in enumerate(SECTIONS):
+        for col, key in enumerate(SECTION_KEYS):
+            label = i18n.tab_label(self._lang(), key)
             self.tabs_frame.grid_columnconfigure(col, weight=1, uniform="section_tabs")
             tab = SectionTab(
                 self.tabs_frame, label, SECTION_COLORS.get(key, ACCENT), self.ft_btn,
@@ -950,12 +1018,13 @@ class PlanApp(tk.Tk):
 
         # ---- 今日待办排序切换（仅今日待办显示）
         self.sort_bar = tk.Frame(self, bg=BG)
-        tk.Label(self.sort_bar, text="排序", bg=BG, fg=SUBTLE,
-                 font=self.ft_small).pack(side="left")
+        self.sort_title_lbl = tk.Label(self.sort_bar, text=self._t("sort_title"), bg=BG, fg=SUBTLE,
+                                       font=self.ft_small)
+        self.sort_title_lbl.pack(side="left")
         self._sort_chips: dict[str, OptionChip] = {}
-        for mode, label in (("priority", "重要程度"), ("time", "按时间")):
+        for mode, key in (("priority", "sort_priority"), ("time", "sort_time")):
             chip = OptionChip(
-                self.sort_bar, label, False, SECTION_COLORS.get("today", ACCENT), self.ft_btn,
+                self.sort_bar, self._t(key), False, SECTION_COLORS.get("today", ACCENT), self.ft_btn,
                 command=lambda m=mode: self._set_today_sort(m), bg=BG, height=24,
             )
             chip.pack(side="left", padx=(6, 0))
@@ -981,15 +1050,16 @@ class PlanApp(tk.Tk):
         # ---- 重要程度选择（添加新任务时使用）
         self.priority_bar = tk.Frame(self, bg=BG)
         self.priority_bar.pack(fill="x", padx=14, pady=(5, 0))
-        tk.Label(self.priority_bar, text="重要程度", bg=BG, fg=SUBTLE,
-                 font=self.ft_small).pack(side="left")
+        self.priority_title_lbl = tk.Label(self.priority_bar, text=self._t("priority_title"),
+                                           bg=BG, fg=SUBTLE, font=self.ft_small)
+        self.priority_title_lbl.pack(side="left")
         self.new_priority_stars = StarRating(
             self.priority_bar, self._new_priority, PRIORITY_COLORS, self.ft_star,
             on_change=self._set_new_priority, bg=BG, dim_color="#3A4254",
         )
         self.new_priority_stars.pack(side="left", padx=(7, 6))
         self.new_priority_label = tk.Label(
-            self.priority_bar, text=PRIORITY_LABELS.get(self._new_priority, "一般"),
+            self.priority_bar, text=self._priority_label(self._new_priority),
             bg=BG, fg=PRIORITY_COLORS.get(self._new_priority, DIM), font=self.ft_small,
         )
         self.new_priority_label.pack(side="left")
@@ -1106,7 +1176,7 @@ class PlanApp(tk.Tk):
         try:
             self.new_priority_stars.set_value(n)
             self.new_priority_label.configure(
-                text=PRIORITY_LABELS.get(n, "一般"), fg=PRIORITY_COLORS.get(n, DIM),
+                text=self._priority_label(n), fg=PRIORITY_COLORS.get(n, DIM),
             )
         except tk.TclError:
             pass
@@ -1118,10 +1188,10 @@ class PlanApp(tk.Tk):
     def _placeholder_text(self) -> str:
         sec = self.active_section()
         if sec == "ddl":
-            return "添加计划任务，回车后设 DDL"
+            return self._t("placeholder_ddl")
         if sec == "countdown":
-            return "输入名称，回车后选日期"
-        return f"添加到{self._section_label(sec)}，按 Enter 确认"
+            return self._t("placeholder_countdown")
+        return self._t("placeholder_add", section=self._section_label(sec))
 
     def _reset_input(self) -> None:
         self._placeholder_on = True
@@ -1346,7 +1416,10 @@ class PlanApp(tk.Tk):
         return sec if sec in SECTION_KEYS else DEFAULT_SECTION
 
     def _section_label(self, key: str) -> str:
-        return SECTION_LABELS.get(key, SECTION_LABELS[DEFAULT_SECTION])
+        return i18n.section_label(self._lang(), key)
+
+    def _section_tag(self, key: str) -> str:
+        return self._t("section_tag", label=self._section_label(key))
 
     def _switch_section(self, key: str) -> None:
         if key not in SECTION_KEYS:
@@ -1400,7 +1473,8 @@ class PlanApp(tk.Tk):
         ddl_pending = len(self.store.deadline_tasks())
         countdown_total = len(self.store.countdowns)
         active = self.active_section()
-        for key, label in SECTIONS:
+        for key in SECTION_KEYS:
+            label = i18n.tab_label(self._lang(), key)
             tab = self.tab_widgets.get(key)
             if tab is None:
                 continue
@@ -1413,7 +1487,8 @@ class PlanApp(tk.Tk):
                 unfinished = total - done
             show_count = mode == "full_count"
             display = f"{label} {unfinished}" if show_count and unfinished else label
-            display_label = SHORT_TAB_LABELS.get(key, label) if mode == "short" else label
+            display_label = (i18n.short_tab_label(self._lang(), key)
+                             if mode == "short" else label)
             try:
                 tab.set_state(key == active, unfinished, show_count, display, display_label)
             except tk.TclError:
@@ -1425,40 +1500,51 @@ class PlanApp(tk.Tk):
             return
         sec = self.active_section()
         now = datetime.now()
+        lang = self._lang()
         width = self.winfo_width()
         if width <= 1:
             width = int(self.store.settings["width"])
+        weekday = i18n.weekday_name(lang, now.weekday())
         if width < 290:
             # 窄窗口时压缩日期行，给顶栏按钮留空间
-            text = f"{now.month}/{now.day} {WEEKDAYS[now.weekday()]}"
+            if lang == "en":
+                text = f"{weekday} {now.month}/{now.day}"
+            else:
+                text = f"{now.month}/{now.day} {weekday}"
         else:
-            text = f"{now.month}月{now.day}日 {WEEKDAYS[now.weekday()]}"
+            if lang == "en":
+                text = f"{weekday}, {i18n.month_name(lang, now.month)} {now.day}"
+            else:
+                text = f"{now.month}月{now.day}日 {weekday}"
             if sec == "ddl":
                 items = self.store.deadline_tasks()
                 overdue = sum(
                     1 for t in items
                     if (days_until(t.get("due")) or 0) < 0
                 )
-                text += f" · {len(items)} 个待截止"
+                text += self._t("stats_ddl", n=len(items))
                 if overdue:
-                    text += f" · 逾期 {overdue}"
+                    text += self._t("stats_overdue", n=overdue)
             elif sec == "countdown":
-                text += f" · {len(self.store.countdowns)} 个倒数日"
+                text += self._t("stats_countdown", n=len(self.store.countdowns))
             else:
                 done, total = self.store.stats(section=sec)
                 if total:
-                    text += f" · {done}/{total} 已完成"
+                    text += self._t("stats_done", done=done, total=total)
         s = self.store.settings
         accent = self._section_accent()
         try:
             self.date_lbl.configure(text=text)
             self.pin_btn.set_state(
-                PIN_LABELS[s["pin"]], active=s["pin"] in ("top", "desktop"), active_color=accent,
+                i18n.pin_short_label(lang, s["pin"]),
+                active=s["pin"] in ("top", "desktop"), active_color=accent,
             )
             self.lock_btn.set_state(
-                "已锁" if s["locked"] else "锁定", active=bool(s["locked"]), active_color=accent,
+                self._t("btn_locked") if s["locked"] else self._t("btn_lock"),
+                active=bool(s["locked"]), active_color=accent,
             )
-            self.gear_btn.set_state(active_color=accent)
+            self.gear_btn.set_state(self._t("btn_settings"), active_color=accent)
+            self._update_header_button_widths()
             self.grip.configure(fg=BG if s["locked"] else SUBTLE)
             if self._lock_var is not None:
                 self._lock_var.set(bool(s["locked"]))
@@ -1551,7 +1637,7 @@ class PlanApp(tk.Tk):
         self._schedule_once("_inner_job", self._on_inner_configure)
 
     def _render_empty_state(self, section: str, total_in_section: int) -> None:
-        empty_no_task, empty_all_done = EMPTY_MESSAGES.get(section, EMPTY_MESSAGES[DEFAULT_SECTION])
+        empty_no_task, empty_all_done = i18n.empty_message(self._lang(), section)
         msg = empty_no_task if total_in_section == 0 else empty_all_done
         glyph = SECTION_GLYPHS.get(section, "·")
         tk.Label(self.inner, text=glyph, bg=BG, fg=self._section_accent(),
@@ -1596,20 +1682,22 @@ class PlanApp(tk.Tk):
         left.grid(row=0, column=0, padx=(10, 8), pady=6, sticky="n")
         cap = None
         if kind == "today":
-            big = tk.Label(left, text="今天", bg=base_bg, fg=num_color,
+            big = tk.Label(left, text=self._t("countdown_today_word"), bg=base_bg, fg=num_color,
                            font=self.ft_count_today)
             big.pack()
         else:
             big = tk.Label(left, text=str(number), bg=base_bg, fg=num_color,
                            font=self.ft_count_num)
             big.pack()
-            if kind in ("future", "upcoming"):
-                cap_text = "天后"
+            if kind == "future":
+                cap_key = "countdown_cap_future"
+            elif kind == "upcoming":
+                cap_key = "countdown_cap_upcoming"
             elif kind == "past":
-                cap_text = "天前"
+                cap_key = "countdown_cap_past"
             else:
-                cap_text = "天"
-            cap = tk.Label(left, text=cap_text, bg=base_bg, fg=DIM, font=self.ft_count_unit)
+                cap_key = "countdown_cap_elapsed"
+            cap = tk.Label(left, text=self._t(cap_key), bg=base_bg, fg=DIM, font=self.ft_count_unit)
             cap.pack()
 
         mid = tk.Frame(content, bg=base_bg)
@@ -1618,10 +1706,17 @@ class PlanApp(tk.Tk):
         title = tk.Label(mid, text=item["title"], bg=base_bg, fg=TEXT, font=self.ft_task,
                          justify="left", anchor="w", wraplength=card_wrap)
         title.pack(anchor="w", fill="x")
-        if kind == "today":
-            phrase = f"就是今天 · {info['date']}"
-        elif kind == "upcoming":
-            phrase = f"还有 {number} 天开始 · {info['date']}"
+        phrase_key = {
+            "today": "countdown_phrase_today",
+            "future": "countdown_phrase_future",
+            "past": "countdown_phrase_past",
+            "elapsed": "countdown_phrase_elapsed",
+            "upcoming": "countdown_phrase_upcoming",
+        }.get(kind)
+        if phrase_key == "countdown_phrase_today":
+            phrase = self._t(phrase_key, date=info["date"])
+        elif phrase_key is not None:
+            phrase = self._plural_t(phrase_key, number, date=info["date"])
         else:
             phrase = f"{info['prefix']} {number} {info['unit']} · {info['date']}"
         desc = tk.Label(mid, text=phrase, bg=base_bg, fg=DIM, font=self.ft_small, anchor="w")
@@ -1634,7 +1729,7 @@ class PlanApp(tk.Tk):
                                 font=self.ft_small, anchor="w", cursor="hand2")
             self._note_labels.append((note_lbl, note, 54))
         else:
-            note_lbl = tk.Label(mid, text="＋ 备注", bg=base_bg, fg=SUBTLE,
+            note_lbl = tk.Label(mid, text=self._t("chip_add_note"), bg=base_bg, fg=SUBTLE,
                                 font=self.ft_tiny, anchor="w", cursor="hand2")
         note_lbl.pack(anchor="w", pady=(2, 0))
         note_lbl.bind("<Button-1>",
@@ -1642,7 +1737,7 @@ class PlanApp(tk.Tk):
 
         mode_bg = _blend(base_bg, accent, 0.18)
         mode_hover_bg = _blend(base_bg, accent, 0.32)
-        mode_label = tk.Label(mid, text=COUNTDOWN_MODE_LABELS.get(mode, "倒数日"),
+        mode_label = tk.Label(mid, text=i18n.countdown_mode_label(self._lang(), mode),
                               bg=mode_bg, fg=accent, font=self.ft_tiny, padx=6, pady=1,
                               cursor="hand2")
         mode_label.pack(anchor="w", pady=(3, 0))
@@ -1781,9 +1876,9 @@ class PlanApp(tk.Tk):
         head = tk.Frame(f, bg=PANEL)
         head.pack(fill="x", padx=14, pady=(6, 2))
         tk.Label(head, text=title, bg=PANEL, fg=TEXT, font=self.ft_title, anchor="w").pack(side="left")
-        cancel = PillButton(head, "取消", self._close_aux_panel, self.ft_btn, bg=PANEL,
-                            width=46, height=26, fg=DIM, hover_fg=TEXT, hover_bg=FIELD,
-                            accent=accent)
+        cancel = PillButton(head, self._t("btn_cancel"), self._close_aux_panel, self.ft_btn,
+                            bg=PANEL, width=56 if self._lang() == "en" else 46, height=26,
+                            fg=DIM, hover_fg=TEXT, hover_bg=FIELD, accent=accent)
         cancel.pack(side="right")
         return f
 
@@ -1791,8 +1886,8 @@ class PlanApp(tk.Tk):
         self._aux_date_var = tk.StringVar(value=initial_date)
         row = tk.Frame(parent, bg=PANEL)
         row.pack(fill="x", padx=14, pady=(6, 0))
-        tk.Label(row, text="日期", bg=PANEL, fg=DIM, font=self.ft_small,
-                 width=4, anchor="w").pack(side="left")
+        tk.Label(row, text=self._t("label_date"), bg=PANEL, fg=DIM, font=self.ft_small,
+                 width=8 if self._lang() == "en" else 4, anchor="w").pack(side="left")
         entry = tk.Entry(row, textvariable=self._aux_date_var, bg=FIELD, fg=TEXT,
                          insertbackground=TEXT, relief="flat", highlightthickness=1,
                          highlightbackground=BORDER, highlightcolor=accent,
@@ -1806,9 +1901,13 @@ class PlanApp(tk.Tk):
         entry.bind("<Button-1>", lambda e, en=entry: self._panel_entry_focus(en), add="+")
 
         chips = tk.Frame(parent, bg=PANEL)
-        chips.pack(fill="x", padx=48, pady=(5, 0))
-        for label, delta in (("今天", 0), ("明天", 1), ("3天后", 3), ("7天后", 7), ("30天后", 30)):
-            chip = tk.Label(chips, text=label, bg=FIELD, fg=DIM, font=self.ft_small,
+        chips.pack(fill="x", padx=(48, 6), pady=(5, 0))
+        quick_dates = (
+            ("quick_today", 0), ("quick_tomorrow", 1),
+            ("quick_3d", 3), ("quick_7d", 7), ("quick_30d", 30),
+        )
+        for key, delta in quick_dates:
+            chip = tk.Label(chips, text=self._t(key), bg=FIELD, fg=DIM, font=self.ft_small,
                             padx=6, pady=2, cursor="hand2")
             chip.pack(side="left", padx=(0, 5))
             chip.bind("<Button-1>", lambda e, d=delta: self._set_aux_quick_date(d))
@@ -1831,7 +1930,7 @@ class PlanApp(tk.Tk):
         if task is None:
             return
         accent = SECTION_COLORS.get("ddl", ACCENT)
-        f = self._open_aux_base("设置 DDL")
+        f = self._open_aux_base(self._t("ddl_panel_title"))
         self._aux_ctx = {"kind": "ddl", "task_id": task_id}
         tk.Label(f, text=task["text"], bg=PANEL, fg=DIM, font=self.ft_small,
                  anchor="w", justify="left", wraplength=max(120, int(self.store.settings["width"]) - 40)
@@ -1843,13 +1942,13 @@ class PlanApp(tk.Tk):
         act = tk.Frame(f, bg=PANEL)
         act.pack(fill="x", padx=12, pady=(8, 8))
         if task.get("due"):
-            clear = PillButton(act, "清除 DDL", self._clear_ddl, self.ft_btn, bg=PANEL,
-                               width=78, height=28, fg=DIM, hover_fg=DANGER, hover_bg=FIELD,
-                               accent=accent)
+            clear = PillButton(act, self._t("ddl_clear"), self._clear_ddl, self.ft_btn, bg=PANEL,
+                               width=92 if self._lang() == "en" else 78, height=28,
+                               fg=DIM, hover_fg=DANGER, hover_bg=FIELD, accent=accent)
             clear.pack(side="left")
-        confirm = PillButton(act, "确定", self._confirm_aux_panel, self.ft_btn, bg=PANEL,
-                             width=62, height=28, fg=accent, hover_fg=TEXT, hover_bg=FIELD,
-                             accent=accent)
+        confirm = PillButton(act, self._t("btn_ok"), self._confirm_aux_panel, self.ft_btn,
+                             bg=PANEL, width=62, height=28, fg=accent, hover_fg=TEXT,
+                             hover_bg=FIELD, accent=accent)
         confirm.set_state(active=True, active_color=accent)
         confirm.pack(side="right")
         self._panel_entry_focus(self._aux_date_entry, to_end=True)
@@ -1861,37 +1960,31 @@ class PlanApp(tk.Tk):
         if task is None:
             return
         accent = self._section_accent()
-        f = self._open_aux_base("事件详情")
+        f = self._open_aux_base(self._t("detail_title"))
         self._aux_ctx = {"kind": "task_detail", "task_id": task_id}
 
         sec_key = task.get("section", DEFAULT_SECTION)
         info_row = tk.Frame(f, bg=PANEL)
         info_row.pack(fill="x", padx=14, pady=(0, 2))
-        tk.Label(info_row, text=f"〔{self._section_label(sec_key)}〕", bg=PANEL,
+        tk.Label(info_row, text=self._section_tag(sec_key), bg=PANEL,
                  fg=SECTION_COLORS.get(sec_key, DIM), font=self.ft_tiny).pack(side="left")
         priority = _clamp_priority(task.get("priority", 1))
-        tk.Label(info_row, text=f"重要程度：{PRIORITY_LABELS.get(priority, '一般')}",
+        tk.Label(info_row, text=self._t("detail_priority", label=self._priority_label(priority)),
                  bg=PANEL, fg=PRIORITY_COLORS.get(priority, DIM),
                  font=self.ft_tiny).pack(side="left", padx=(10, 0))
         due = task.get("due") or ""
-        if due:
-            diff = days_until(due)
-            if diff is not None:
-                if diff < 0:
-                    due_txt, due_col = f"DDL {due} · 已逾期 {-diff} 天", DANGER
-                elif diff == 0:
-                    due_txt, due_col = f"DDL {due} · 今天截止", "#FFB454"
-                elif diff <= 3:
-                    due_txt, due_col = f"DDL {due} · 还剩 {diff} 天", "#FFB454"
-                else:
-                    due_txt, due_col = f"DDL {due} · 还剩 {diff} 天", "#8AB4FF"
-                tk.Label(info_row, text=due_txt, bg=PANEL, fg=due_col,
-                         font=self.ft_tiny).pack(side="left", padx=(10, 0))
+        due_info = self._ddl_text(due, full=True) if due else None
+        if due_info is not None:
+            due_txt, due_col = due_info
+            due_row = tk.Frame(f, bg=PANEL)
+            due_row.pack(fill="x", padx=14, pady=(2, 0))
+            tk.Label(due_row, text=due_txt, bg=PANEL, fg=due_col,
+                     font=self.ft_tiny).pack(side="left")
 
         row = tk.Frame(f, bg=PANEL)
         row.pack(fill="x", padx=14, pady=(6, 0))
-        tk.Label(row, text="内容", bg=PANEL, fg=DIM, font=self.ft_small,
-                 width=4, anchor="w").pack(side="left")
+        tk.Label(row, text=self._t("label_content"), bg=PANEL, fg=DIM, font=self.ft_small,
+                 width=8 if self._lang() == "en" else 4, anchor="w").pack(side="left")
         self._aux_name_var = tk.StringVar(value=task["text"])
         entry = tk.Entry(row, textvariable=self._aux_name_var, bg=FIELD, fg=TEXT,
                          insertbackground=TEXT, relief="flat", highlightthickness=1,
@@ -1902,7 +1995,7 @@ class PlanApp(tk.Tk):
         entry.bind("<Escape>", lambda e: (self._close_aux_panel(), "break")[1])
         entry.bind("<Button-1>", lambda e, en=entry: self._panel_entry_focus(en), add="+")
 
-        tk.Label(f, text="备注 / 详情", bg=PANEL, fg=DIM, font=self.ft_small,
+        tk.Label(f, text=self._t("label_notes"), bg=PANEL, fg=DIM, font=self.ft_small,
                  anchor="w").pack(fill="x", padx=14, pady=(8, 2))
         text_frame = tk.Frame(f, bg=FIELD, highlightthickness=1,
                               highlightbackground=BORDER, highlightcolor=accent)
@@ -1920,11 +2013,11 @@ class PlanApp(tk.Tk):
         self._aux_error_lbl.pack(fill="x", padx=14, pady=(3, 0))
         act = tk.Frame(f, bg=PANEL)
         act.pack(fill="x", padx=12, pady=(6, 6))
-        tk.Label(act, text="Ctrl+Enter 保存", bg=PANEL, fg=SUBTLE,
+        tk.Label(act, text=self._t("detail_save_hint"), bg=PANEL, fg=SUBTLE,
                  font=self.ft_tiny).pack(side="left", padx=4)
-        confirm = PillButton(act, "保存", self._confirm_aux_panel, self.ft_btn, bg=PANEL,
-                             width=62, height=28, fg=accent, hover_fg=TEXT, hover_bg=FIELD,
-                             accent=accent)
+        confirm = PillButton(act, self._t("btn_save"), self._confirm_aux_panel, self.ft_btn,
+                             bg=PANEL, width=62, height=28, fg=accent, hover_fg=TEXT,
+                             hover_bg=FIELD, accent=accent)
         confirm.set_state(active=True, active_color=accent)
         confirm.pack(side="right")
         self._panel_entry_focus(note_text, to_end=True)
@@ -1935,14 +2028,14 @@ class PlanApp(tk.Tk):
             item = self.store.get_countdown(existing)
             if item is None:
                 return
-            title_text = "编辑倒数日 / 正数日"
+            title_text = self._t("countdown_edit_title")
             initial_name = item["title"]
             initial_date = item["date"]
             initial_mode = item.get("mode", "down")
             initial_note = item.get("note", "")
             ctx = {"kind": "countdown_edit", "cid": existing}
         else:
-            title_text = "新建倒数日"
+            title_text = self._t("countdown_new_title")
             initial_name = name
             initial_date = date.today().isoformat()
             initial_mode = "down"
@@ -1954,8 +2047,8 @@ class PlanApp(tk.Tk):
 
         name_row = tk.Frame(f, bg=PANEL)
         name_row.pack(fill="x", padx=14, pady=(4, 0))
-        tk.Label(name_row, text="名称", bg=PANEL, fg=DIM, font=self.ft_small,
-                 width=4, anchor="w").pack(side="left")
+        tk.Label(name_row, text=self._t("label_name"), bg=PANEL, fg=DIM, font=self.ft_small,
+                 width=8 if self._lang() == "en" else 4, anchor="w").pack(side="left")
         self._aux_name_var = tk.StringVar(value=initial_name)
         name_entry = tk.Entry(name_row, textvariable=self._aux_name_var, bg=FIELD, fg=TEXT,
                               insertbackground=TEXT, relief="flat", highlightthickness=1,
@@ -1970,17 +2063,18 @@ class PlanApp(tk.Tk):
 
         mode_row = tk.Frame(f, bg=PANEL)
         mode_row.pack(fill="x", padx=14, pady=(8, 0))
-        tk.Label(mode_row, text="类型", bg=PANEL, fg=DIM, font=self.ft_small,
-                 width=4, anchor="w").pack(side="left")
+        tk.Label(mode_row, text=self._t("label_type"), bg=PANEL, fg=DIM, font=self.ft_small,
+                 width=8 if self._lang() == "en" else 4, anchor="w").pack(side="left")
         self._aux_mode_chips = {}
-        for mode, label in (("down", "倒数日"), ("up", "正数日")):
+        for mode in ("down", "up"):
+            label = i18n.countdown_mode_label(self._lang(), mode)
             chip = OptionChip(mode_row, label, mode == initial_mode, accent, self.ft_btn,
                               command=lambda m=mode: self._set_aux_mode(m), bg=PANEL, height=24)
             chip.pack(side="left", padx=(0, 6))
             self._aux_mode_chips[mode] = chip
 
         # 备注 / 详情
-        tk.Label(f, text="备注 / 详情", bg=PANEL, fg=DIM, font=self.ft_small,
+        tk.Label(f, text=self._t("label_notes"), bg=PANEL, fg=DIM, font=self.ft_small,
                  anchor="w").pack(fill="x", padx=14, pady=(8, 2))
         note_frame = tk.Frame(f, bg=FIELD, highlightthickness=1,
                               highlightbackground=BORDER, highlightcolor=accent)
@@ -1997,9 +2091,9 @@ class PlanApp(tk.Tk):
         self._aux_error_lbl.pack(fill="x", padx=14, pady=(4, 0))
         act = tk.Frame(f, bg=PANEL)
         act.pack(fill="x", padx=12, pady=(8, 8))
-        confirm = PillButton(act, "确定", self._confirm_aux_panel, self.ft_btn, bg=PANEL,
-                             width=62, height=28, fg=accent, hover_fg=TEXT, hover_bg=FIELD,
-                             accent=accent)
+        confirm = PillButton(act, self._t("btn_ok"), self._confirm_aux_panel, self.ft_btn,
+                             bg=PANEL, width=62, height=28, fg=accent, hover_fg=TEXT,
+                             hover_bg=FIELD, accent=accent)
         confirm.set_state(active=True, active_color=accent)
         confirm.pack(side="right")
         self._panel_entry_focus(self._aux_name_entry, to_end=True)
@@ -2021,7 +2115,7 @@ class PlanApp(tk.Tk):
             task_id = ctx.get("task_id")
             title = self._aux_name_var.get().strip() if self._aux_name_var is not None else ""
             if not title:
-                self._set_aux_error("内容不能为空")
+                self._set_aux_error(self._t("err_empty_content"))
                 return
             note = (self._aux_note_text.get("1.0", "end-1c").strip()
                     if self._aux_note_text is not None else "")
@@ -2037,7 +2131,7 @@ class PlanApp(tk.Tk):
         date_text = self._aux_date_var.get().strip() if self._aux_date_var is not None else ""
         parsed = parse_iso_date(date_text)
         if parsed is None:
-            self._set_aux_error("日期格式应为 YYYY-MM-DD，例如 2026-01-01")
+            self._set_aux_error(self._t("err_bad_date"))
             return
         date_iso = parsed.isoformat()
         if kind == "ddl":
@@ -2052,13 +2146,13 @@ class PlanApp(tk.Tk):
             return
         name = self._aux_name_var.get().strip() if self._aux_name_var is not None else ""
         if not name:
-            self._set_aux_error("请输入名称")
+            self._set_aux_error(self._t("err_empty_name"))
             return
         note = (self._aux_note_text.get("1.0", "end-1c").strip()
                 if self._aux_note_text is not None else "")
         if kind == "countdown_new":
             if self.store.add_countdown(name, date_iso, self._aux_mode, note=note) is None:
-                self._set_aux_error("保存失败，请检查名称与日期")
+                self._set_aux_error(self._t("err_save_failed"))
                 return
             self._close_aux_panel()
             self._finish_add_input(scroll=False)
@@ -2079,10 +2173,10 @@ class PlanApp(tk.Tk):
     # ---------------- 今日待办「按时间」：上午 / 下午 / 晚上 三个板块 ----------------
     def _render_time_blocks(self) -> None:
         show_done = self.store.settings["show_completed"]
-        for slot, label in TIME_SLOTS:
+        for slot in TIME_SLOT_KEYS:
             # 按时间模式下板块内用手动顺序（不按重要程度排序）
             tasks = self.store.slot_tasks(slot, show_done, section="today")
-            self._build_time_block(slot, label, tasks)
+            self._build_time_block(slot, i18n.time_slot_label(self._lang(), slot), tasks)
         # 左侧贯穿三个板块的时间轴连线（节点 + 渐变连线）
         try:
             self._rail_canvas = tk.Canvas(self.inner, width=30, height=10, bg=BG,
@@ -2125,7 +2219,7 @@ class PlanApp(tk.Tk):
                  font=self.ft_slot_title).pack(side="left", padx=(5, 0))
         tk.Label(head, text=TIME_SLOT_RANGES.get(slot, ""), bg=BLOCK_BG, fg=SUBTLE,
                  font=self.ft_small).pack(side="left", padx=(7, 0))
-        tk.Label(head, text=f"{len(tasks)} 项", bg=BLOCK_BG, fg=SUBTLE,
+        tk.Label(head, text=self._plural_t("time_block_count", len(tasks)), bg=BLOCK_BG, fg=SUBTLE,
                  font=self.ft_small).pack(side="right")
 
         list_frame = tk.Frame(content, bg=BLOCK_BG)
@@ -2137,7 +2231,7 @@ class PlanApp(tk.Tk):
                 row = self._build_row(task, parent=list_frame, base_bg=BLOCK_BG, draggable=True)
                 rows.append((task["id"], row))
         else:
-            hint = tk.Label(list_frame, text="拖到这里 · 暂无安排", bg=BLOCK_BG,
+            hint = tk.Label(list_frame, text=self._t("time_block_empty"), bg=BLOCK_BG,
                             fg=SUBTLE, font=self.ft_small)
             hint.pack(pady=12)
         # 拖动时显示插入位置指示线（默认不显示）
@@ -2426,8 +2520,8 @@ class PlanApp(tk.Tk):
         """任务下方备注标签的文案与颜色。"""
         note = (task.get("note") or "").strip()
         if not note:
-            return "＋ 备注", SUBTLE
-        first = note.splitlines()[0].strip() or "备注"
+            return self._t("chip_add_note"), SUBTLE
+        first = note.splitlines()[0].strip() or self._t("note_fallback")
         if len(first) > 10:
             first = first[:10] + "…"
         return f"✎ {first}", "#A9B8D0"
@@ -2441,26 +2535,35 @@ class PlanApp(tk.Tk):
         if self.store.move_task(task_id, time_slot=slot, before_id=before_id):
             self.refresh()
 
+    def _ddl_text(self, due: str, full: bool = False) -> tuple[str, str] | None:
+        """返回 (DDL 文案, 颜色)；日期非法返回 None。full=True 时显示完整日期。"""
+        diff = days_until(due)
+        d = parse_iso_date(due)
+        if diff is None or d is None:
+            return None
+        if full:
+            label = due
+        elif d.year == date.today().year:
+            label = d.strftime("%m-%d")
+        else:
+            label = d.strftime("%Y-%m-%d")
+        if diff < 0:
+            return self._plural_t("ddl_overdue", -diff, date=label), DANGER
+        if diff == 0:
+            return self._t("ddl_today", date=label), "#FFB454"
+        if diff <= 3:
+            return self._plural_t("ddl_remaining", diff, date=label), "#FFB454"
+        return self._plural_t("ddl_remaining", diff, date=label), "#8AB4FF"
+
     def _ddl_chip_info(self, task: dict) -> tuple[str, str]:
         """任务下方 DDL 小标签的文案与颜色。"""
         due = task.get("due") or ""
         if not due:
-            return "＋ DDL", SUBTLE
-        diff = days_until(due)
-        d = parse_iso_date(due)
-        if diff is None or d is None:
-            return "＋ DDL", SUBTLE
-        if d.year == date.today().year:
-            short = d.strftime("%m-%d")
-        else:
-            short = d.strftime("%Y-%m-%d")
-        if diff < 0:
-            return f"DDL {short} · 已逾期 {-diff} 天", DANGER
-        if diff == 0:
-            return f"DDL {short} · 今天截止", "#FFB454"
-        if diff <= 3:
-            return f"DDL {short} · 还剩 {diff} 天", "#FFB454"
-        return f"DDL {short} · 还剩 {diff} 天", "#8AB4FF"
+            return self._t("chip_add_ddl"), SUBTLE
+        info = self._ddl_text(due, full=False)
+        if info is None:
+            return self._t("chip_add_ddl"), SUBTLE
+        return info
 
     def _build_row(self, task: dict, parent: tk.Frame | None = None,
                    base_bg: str | None = None, draggable: bool = False,
@@ -2707,8 +2810,8 @@ class PlanApp(tk.Tk):
         if done == 0:
             return
         label = self._section_label(section)
-        prompt = f"确定删除「{label}」中 {done} 项已完成任务吗？\n其他分区的任务不受影响。"
-        if not messagebox.askyesno("清除已完成", prompt, parent=self):
+        prompt = self._t("confirm_clear_prompt", label=label, n=done)
+        if not messagebox.askyesno(self._t("confirm_clear_title"), prompt, parent=self):
             return
         self.store.clear_completed(section=section)
         self._editing_id = None
@@ -3003,33 +3106,48 @@ class PlanApp(tk.Tk):
 
         head = tk.Frame(f, bg=PANEL)
         head.pack(fill="x", padx=14, pady=(6, 0))
-        tk.Label(head, text="设置", bg=PANEL, fg=TEXT, font=self.ft_title, anchor="w").pack(side="left")
-        done_btn = PillButton(head, "完成", self._close_settings, self.ft_btn, bg=PANEL,
-                              width=46, height=26, fg=accent, hover_fg=TEXT, hover_bg=FIELD,
-                              accent=accent)
+        tk.Label(head, text=self._t("settings_title"), bg=PANEL, fg=TEXT,
+                 font=self.ft_title, anchor="w").pack(side="left")
+        done_btn = PillButton(head, self._t("settings_done"), self._close_settings, self.ft_btn,
+                              bg=PANEL, width=50 if self._lang() == "en" else 46, height=26,
+                              fg=accent, hover_fg=TEXT, hover_bg=FIELD, accent=accent)
         done_btn.set_state(active=True, active_color=accent)
         done_btn.pack(side="right")
 
+        # 界面语言（中文 / English，切换后立即生效）
+        lang_row = tk.Frame(head, bg=PANEL)
+        lang_row.pack(side="right", padx=(0, 6))
+        for code, label in (("zh", "中文"), ("en", "EN")):
+            chip = OptionChip(
+                lang_row, label, self._lang() == code, accent, self.ft_btn,
+                command=lambda c=code: self._set_language(c), bg=PANEL, height=24,
+            )
+            chip.pack(side="left", padx=(0, 4))
+
         # 窗口位置（胶囊按钮自解释，不再单独占一行小标题）
         pin_row = tk.Frame(f, bg=PANEL)
-        pin_row.pack(fill="x", padx=14, pady=(8, 0))
-        for mode, label in (("top", "始终置顶"), ("desktop", "桌面层"), ("normal", "普通窗口")):
+        pin_row.pack(fill="x", padx=14, pady=(6, 0))
+        for mode in ("top", "desktop", "normal"):
             chip = OptionChip(
-                pin_row, label, self.store.settings["pin"] == mode, accent, self.ft_btn,
+                pin_row, i18n.pin_mode_label(self._lang(), mode),
+                self.store.settings["pin"] == mode, accent, self.ft_btn,
                 command=lambda m=mode: self._set_pin_from_settings(m), bg=PANEL,
+                height=24 if self._lang() == "en" else 28,
             )
             chip.pack(side="left", padx=(0, 5))
         pin_hint = tk.Label(
-            f, text="桌面层：显示桌面时可见，会被其他窗口盖住",
+            f, text=self._t("settings_pin_hint"),
             bg=PANEL, fg=SUBTLE, font=self.ft_small, anchor="w", justify="left",
+            wraplength=max(120, int(self.store.settings["width"]) - 28),
         )
-        pin_hint.pack(fill="x", padx=14, pady=(4, 0))
+        pin_hint.pack(fill="x", padx=14, pady=(3, 0))
 
         # 透明度（标题与滑块同一行，节省纵向空间）
         op_row = tk.Frame(f, bg=PANEL)
-        op_row.pack(fill="x", padx=14, pady=(8, 0))
-        tk.Label(op_row, text="透明度", bg=PANEL, fg=SUBTLE, font=self.ft_small,
-                 anchor="w", width=5).pack(side="left")
+        op_row.pack(fill="x", padx=14, pady=(6, 0))
+        tk.Label(op_row, text=self._t("settings_opacity"), bg=PANEL, fg=SUBTLE,
+                 font=self.ft_small, anchor="w",
+                 width=8 if self._lang() == "en" else 5).pack(side="left")
         self._opacity_lbl = tk.Label(
             op_row, text=f"{int(round(self.store.settings['opacity'] * 100))}%",
             bg=PANEL, fg=TEXT, font=self.ft_small, width=4, anchor="e",
@@ -3043,18 +3161,19 @@ class PlanApp(tk.Tk):
 
         # 窗口行为（自绘开关）
         self._lock_var = tk.BooleanVar(value=bool(self.store.settings["locked"]))
-        self._add_toggle_row(f, "锁定位置和大小", self._lock_var, self._on_lock_check)
+        self._add_toggle_row(f, self._t("settings_lock"), self._lock_var, self._on_lock_check)
         self._show_done_var = tk.BooleanVar(value=bool(self.store.settings["show_completed"]))
-        self._add_toggle_row(f, "显示已完成任务", self._show_done_var, self._on_show_done_check)
+        self._add_toggle_row(f, self._t("settings_show_done"), self._show_done_var,
+                             self._on_show_done_check)
 
         # 操作
         act = tk.Frame(f, bg=PANEL)
-        act.pack(fill="x", padx=10, pady=(8, 2))
-        self._label_button(act, "清除已完成", self._clear_completed_ui,
+        act.pack(fill="x", padx=10, pady=(6, 2))
+        self._label_button(act, self._t("settings_clear_done"), self._clear_completed_ui,
                            fg=DIM, hover=DANGER, bg=PANEL).pack(side="left", padx=3)
-        self._label_button(act, "回到右上角", self._reset_position,
+        self._label_button(act, self._t("settings_reset_pos"), self._reset_position,
                            fg=DIM, hover=accent, bg=PANEL).pack(side="left", padx=3)
-        self._label_button(act, "退出程序", self._quit_app,
+        self._label_button(act, self._t("settings_quit"), self._quit_app,
                            fg=DIM, hover=DANGER, bg=PANEL).pack(side="right", padx=3)
 
     def _on_opacity_value(self, value) -> None:
@@ -3109,7 +3228,8 @@ class PlanApp(tk.Tk):
         self._render_rows()
 
     def _quit_app(self) -> None:
-        if not messagebox.askyesno("退出程序", "确定退出桌面计划表吗？\n所有数据均已自动保存。", parent=self):
+        if not messagebox.askyesno(self._t("confirm_quit_title"),
+                                   self._t("confirm_quit_message"), parent=self):
             return
         try:
             self.store.save()

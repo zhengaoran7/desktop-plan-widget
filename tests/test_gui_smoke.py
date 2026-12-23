@@ -554,6 +554,106 @@ class GuiSmokeTest(unittest.TestCase):
                         and w.winfo_class() == "Frame")
         self.assertGreater(children.index(short_lbl), idx_meta)
 
+    def test_language_switch_updates_ui_and_persists(self):
+        import tkinter as tk
+
+        import plan_widget
+
+        app = self.app
+        task = app.store.add_task("Plan A", section="today", priority=4,
+                                  due="2099-01-01", note="detail")
+        app.store.add_countdown("Trip", "2099-02-01", "down")
+        app.refresh()
+        app.update()
+        app._open_settings()
+        app.update()
+        self.assertTrue(app._settings_open)
+
+        app._set_language("en")
+        app.update()
+        self.assertEqual(app.store.settings["language"], "en")
+        self.assertTrue(app._settings_open)
+        self.assertIsNotNone(app._settings_frame)
+        self.assertEqual(app.title_lbl.cget("text"), "Planner")
+        self.assertIn("done", app.date_lbl.cget("text"))
+        self.assertEqual(app.pin_btn.cget("text"), "Top")
+        self.assertEqual(app.lock_btn.cget("text"), "Lock")
+        self.assertEqual(app.gear_btn.cget("text"), "Settings")
+        self.assertTrue(app.tab_widgets["today"].cget("text").startswith("Today"))
+        self.assertTrue(app.tab_widgets["plan"].cget("text").startswith("Plans"))
+        self.assertTrue(app.tab_widgets["memo"].cget("text").startswith("Memos"))
+        self.assertTrue(app.tab_widgets["ddl"].cget("text").startswith("DDLs"))
+        self.assertTrue(app.tab_widgets["countdown"].cget("text").startswith("Dates"))
+        self.assertEqual(app._sort_chips["priority"]._text, "Priority")
+        self.assertEqual(app._sort_chips["time"]._text, "By time")
+        self.assertEqual(app.priority_title_lbl.cget("text"), "Priority")
+        self.assertEqual(app.new_priority_label.cget("text"), "Low")
+        self.assertIn("Add to Today", app.input.get())
+        chip_text, _color = app._ddl_chip_info(task)
+        self.assertIn("days left", chip_text)
+        self.assertNotIn("还剩", chip_text)
+
+        def collect_texts(widget):
+            texts = []
+            try:
+                if hasattr(widget, "_text"):
+                    texts.append(widget._text)
+                elif widget.winfo_class() in ("Label", "Button"):
+                    texts.append(widget.cget("text"))
+            except tk.TclError:
+                pass
+            for child in widget.winfo_children():
+                texts.extend(collect_texts(child))
+            return texts
+
+        panel_texts = collect_texts(app._settings_frame)
+        self.assertIn("Settings", panel_texts)
+        self.assertIn("Always on top", panel_texts)
+        self.assertIn("Lock position & size", panel_texts)
+        self.assertIn("EN", panel_texts)
+
+        # 详情面板与校验提示也使用英文
+        app._close_settings()
+        app.update()
+        app._open_task_detail(task["id"])
+        app.update()
+        self.assertTrue(app._aux_open)
+        detail_texts = collect_texts(app._aux_panel)
+        self.assertIn("Task details", detail_texts)
+        self.assertIn("Notes / Details", detail_texts)
+        app._aux_name_var.set("")
+        app._confirm_aux_panel()
+        self.assertIn("cannot be empty", app._aux_error_lbl.cget("text"))
+        app._close_aux_panel()
+
+        # 倒数日页面的日期行与占位符
+        app._switch_section("countdown")
+        app.update()
+        self.assertIn("1 countdowns", app.date_lbl.cget("text"))
+        self.assertIn("Enter a name", app.input.get())
+
+        # 切回中文
+        app._set_language("zh")
+        app.update()
+        self.assertEqual(app.title_lbl.cget("text"), "计划表")
+        self.assertEqual(app.tab_widgets["today"].cget("text").split(" ")[0], "今日待办")
+        app._switch_section("today")
+        app.update()
+        self.assertIn("已完成", app.date_lbl.cget("text"))
+
+        # 语言设置持久化，重启后仍为英文
+        app._set_language("en")
+        app._flush_save()
+        data_path = app.data_path
+        app.destroy()
+        app2 = plan_widget.PlanApp(data_path=data_path, show=False)
+        try:
+            self.assertEqual(app2.store.settings["language"], "en")
+            self.assertEqual(app2.title_lbl.cget("text"), "Planner")
+            self.assertIn("done", app2.date_lbl.cget("text"))
+        finally:
+            app2.destroy()
+
     def test_persisted_after_restart(self):
         app = self.app
         app._on_input_focus_in()

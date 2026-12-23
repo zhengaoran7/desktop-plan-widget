@@ -11,6 +11,8 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 
+from i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, normalize_language
+
 # 分区：(内部键, 显示名称)。顺序即界面 Tab 顺序
 # 前三个是任务分区（任务带 section 字段）；后两个是聚合视图：
 #   ddl       = 所有分区的截止日期汇总
@@ -111,6 +113,7 @@ DEFAULT_SETTINGS = {
     "show_completed": True, # 是否显示已完成任务
     "section": DEFAULT_SECTION,  # 当前选中的分区 Tab
     "today_sort": "priority",    # 今日待办排序：priority=重要程度 / time=按时间（上午/下午/晚上）
+    "language": DEFAULT_LANGUAGE,  # 界面语言：zh=中文 / en=English
 }
 
 TODAY_SORT_MODES = ("priority", "time")
@@ -291,6 +294,10 @@ class TodoStore:
             s["section"] = DEFAULT_SECTION
         if s.get("today_sort") not in TODAY_SORT_MODES:
             s["today_sort"] = DEFAULT_TODAY_SORT
+        if s.get("language") not in SUPPORTED_LANGUAGES:
+            s["language"] = DEFAULT_LANGUAGE
+        else:
+            s["language"] = normalize_language(s["language"])
 
     def save(self) -> None:
         """原子写入：先写临时文件再替换。"""

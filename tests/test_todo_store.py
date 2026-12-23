@@ -150,6 +150,23 @@ class TodoStoreTest(unittest.TestCase):
         self.assertEqual(reloaded.settings["x"], 100)
         self.assertEqual(reloaded.settings["y"], 200)
 
+    def test_language_setting_and_persistence(self):
+        store = TodoStore(self.path)
+        self.assertEqual(store.settings["language"], "zh")
+        store.set_setting("language", "en")
+        self.assertEqual(TodoStore(self.path).settings["language"], "en")
+
+        # 非法语言回退为中文
+        store.settings["language"] = "fr"
+        store._sanitize_settings()
+        self.assertEqual(store.settings["language"], "zh")
+
+        # 旧数据没有 language 字段时默认中文
+        self.path.write_text(
+            json.dumps({"tasks": [], "settings": {"pin": "normal"}}), encoding="utf-8"
+        )
+        self.assertEqual(TodoStore(self.path).settings["language"], "zh")
+
     def test_corrupt_file_backed_up(self):
         self.path.write_text("{ not valid json", encoding="utf-8")
         store = TodoStore(self.path)
