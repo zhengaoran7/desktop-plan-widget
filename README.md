@@ -5,6 +5,14 @@
 - 运行环境：Windows + Python 3.10 及以上（仅使用标准库 `tkinter`，**零第三方依赖**，无需 `pip install`）
 - 数据文件：同目录 `plan_data.json`（UTF-8、原子写入，改动即自动保存）
 
+## 界面预览
+
+| 今日待办 · 按时间 | DDL 汇总 | 倒数日 / 正数日 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshot-today.png" width="260" alt="今日待办 · 按时间"> | <img src="docs/screenshot-ddl.png" width="260" alt="DDL 汇总"> | <img src="docs/screenshot-countdown.png" width="260" alt="倒数日 / 正数日"> |
+
+> 截图使用 `plan_data.example.json` 中的演示任务生成（今日待办 / DDL 汇总 / 倒数日 三个分页），点击图片可查看原图。
+
 ## 获取与启动
 
 1. 克隆仓库或下载 ZIP 后解压，进入项目目录（需要 Windows + Python 3.10 及以上）。
@@ -125,8 +133,12 @@ copy plan_data.example.json plan_data.json
 ├── todo_store.py         数据层（任务读写、设置校验、JSON 持久化）
 ├── 启动计划表.bat        双击启动入口（自动选择 pythonw / pyw）
 ├── icon.ico              程序图标
-├── plan_data.example.json  示例数据（可复制为 plan_data.json 体验）
+├── plan_data.example.json  演示数据（可复制为 plan_data.json 体验）
 ├── plan_data.json        运行后自动生成：任务与设置（已被 .gitignore 忽略）
+├── docs/                 界面截图（README 预览用）
+│   ├── screenshot-today.png
+│   ├── screenshot-ddl.png
+│   └── screenshot-countdown.png
 ├── LICENSE               开源许可证（MIT）
 ├── README.md             本说明
 └── tests/

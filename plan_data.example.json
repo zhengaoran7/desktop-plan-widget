@@ -2,66 +2,170 @@
   "tasks": [
     {
       "id": "a1b2c3d4",
-      "text": "写周报",
+      "text": "准备周报与下周计划",
+      "done": false,
+      "section": "today",
+      "priority": 4,
+      "time_slot": "morning",
+      "due": "2026-12-24",
+      "note": "整理本周完成项，列出下周三个重点",
+      "created": "2026-12-23T08:30:00"
+    },
+    {
+      "id": "b2c3d4e5",
+      "text": "复习线性代数：特征值与特征向量",
+      "done": false,
+      "section": "today",
+      "priority": 5,
+      "time_slot": "morning",
+      "due": "2027-01-02",
+      "note": "重点看例题 3.4 和课后习题 12、15",
+      "created": "2026-12-23T08:32:00"
+    },
+    {
+      "id": "c3d4e5f6",
+      "text": "背 50 个英语单词",
       "done": false,
       "section": "today",
       "priority": 3,
       "time_slot": "morning",
-      "due": "2027-01-10",
-      "note": "本周完成功能\n下周计划",
-      "created": "2026-01-05T09:00:00"
+      "due": "2026-12-25",
+      "note": "",
+      "created": "2026-12-23T08:35:00"
+    },
+    {
+      "id": "d4e5f6a7",
+      "text": "读完《Python 编程：从入门到实践》第 4 章",
+      "done": false,
+      "section": "today",
+      "priority": 3,
+      "time_slot": "afternoon",
+      "due": "2026-12-27",
+      "note": "写一段练习：文件读写 + 异常处理",
+      "created": "2026-12-23T08:40:00"
     },
     {
       "id": "e5f6a7b8",
-      "text": "三个月学完异步编程",
+      "text": "完成课程设计原型",
+      "done": false,
+      "section": "today",
+      "priority": 4,
+      "time_slot": "afternoon",
+      "due": "2027-01-08",
+      "note": "先搭数据层和界面框架",
+      "created": "2026-12-23T08:42:00"
+    },
+    {
+      "id": "f6a7b8c9",
+      "text": "给家里打个电话",
+      "done": false,
+      "section": "today",
+      "priority": 2,
+      "time_slot": "evening",
+      "due": "",
+      "note": "",
+      "created": "2026-12-23T08:45:00"
+    },
+    {
+      "id": "07a8b9c0",
+      "text": "锻炼 30 分钟",
+      "done": true,
+      "section": "today",
+      "priority": 1,
+      "time_slot": "evening",
+      "due": "",
+      "note": "",
+      "created": "2026-12-23T08:46:00"
+    },
+    {
+      "id": "18b9c0d1",
+      "text": "完成个人网站改版",
       "done": false,
       "section": "plan",
       "priority": 4,
       "time_slot": "afternoon",
-      "due": "2027-04-01",
-      "note": "",
-      "created": "2026-01-05T09:01:00"
+      "due": "2027-01-15",
+      "note": "先确定首页结构和配色",
+      "created": "2026-12-23T09:00:00"
     },
     {
-      "id": "c9d0e1f2",
-      "text": "示例备忘：快递单号 123456",
+      "id": "29c0d1e2",
+      "text": "坚持每周跑步 3 次",
+      "done": false,
+      "section": "plan",
+      "priority": 2,
+      "time_slot": "evening",
+      "due": "",
+      "note": "",
+      "created": "2026-12-23T09:02:00"
+    },
+    {
+      "id": "3ad1e2f3",
+      "text": "快递取件码：3-2-6018",
       "done": false,
       "section": "memo",
       "priority": 1,
-      "time_slot": "morning",
+      "time_slot": "afternoon",
+      "due": "",
+      "note": "驿站 21:00 关门",
+      "created": "2026-12-23T09:05:00"
+    },
+    {
+      "id": "4be2f3a4",
+      "text": "打印机墨盒型号：HP 63",
+      "done": false,
+      "section": "memo",
+      "priority": 1,
+      "time_slot": "evening",
       "due": "",
       "note": "",
-      "created": "2026-01-05T09:02:00"
+      "created": "2026-12-23T09:06:00"
     }
   ],
   "countdowns": [
     {
-      "id": "1a2b3c4d",
-      "title": "示例倒数日",
-      "date": "2027-02-17",
+      "id": "5cf3a4b5",
+      "title": "元旦假期",
+      "date": "2026-12-31",
       "mode": "down",
-      "note": "提前订票",
-      "created": "2026-01-05T09:03:00"
+      "note": "提前安排回家的车票",
+      "created": "2026-12-23T09:10:00"
     },
     {
-      "id": "5e6f7a8b",
-      "title": "示例纪念日",
+      "id": "6da4b5c6",
+      "title": "课程设计答辩",
+      "date": "2027-01-08",
+      "mode": "down",
+      "note": "准备 5 分钟演示",
+      "created": "2026-12-23T09:11:00"
+    },
+    {
+      "id": "7eb5c6d7",
+      "title": "寒假开始",
+      "date": "2027-01-18",
+      "mode": "down",
+      "note": "",
+      "created": "2026-12-23T09:12:00"
+    },
+    {
+      "id": "8fc6d7e8",
+      "title": "开始写日记",
       "date": "2024-07-01",
       "mode": "up",
-      "note": "",
-      "created": "2026-01-05T09:04:00"
+      "note": "每天睡前记录三件小事",
+      "created": "2026-12-23T09:13:00"
     }
   ],
   "settings": {
-    "x": null,
-    "y": null,
-    "width": 328,
-    "height": 480,
-    "opacity": 0.96,
+    "x": 60,
+    "y": 60,
+    "width": 500,
+    "height": 1000,
+    "opacity": 1.0,
     "pin": "top",
     "locked": false,
     "show_completed": true,
     "section": "today",
-    "today_sort": "priority"
+    "today_sort": "time"
   }
 }
