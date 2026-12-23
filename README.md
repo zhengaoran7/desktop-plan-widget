@@ -1,18 +1,27 @@
-# 桌面计划表 · 待办清单挂件
+# 桌面计划表 · 待办清单挂件（Desktop Plan Widget）
 
-一个常驻在桌面固定区域的待办清单 / 计划表小程序：无边框卡片式窗口，默认贴在屏幕右上角，可以拖到任意位置并记住位置；内置 **今日待办 / 长期计划 / 备忘录 / DDL汇总 / 倒数日** 五个分页，支持为任务标注 **1~5 星重要程度**（不同星级显示不同颜色）、按重要程度自动排序、设置截止日期并自动汇总，今日待办还可切换为“按时间”模式并把任务拖到 上午 / 下午 / 晚上 三个板块，另带倒数日 / 正数日纪念日卡片；并可在“始终置顶 / 桌面层 / 普通窗口”三种显示方式间切换，所有任务自动保存。
+一个常驻在桌面固定区域的待办清单 / 计划表小程序：无边框卡片式窗口，默认贴在屏幕右上角，可以拖到任意位置并记住位置；内置 **今日待办 / 长期计划 / 备忘录 / DDL汇总 / 倒数日** 五个分页，支持为任务标注 **1~5 星重要程度**（不同星级显示不同颜色）、按重要程度自动排序、设置截止日期并自动汇总，今日待办还可切换为“按时间”模式并把任务拖到 上午 / 下午 / 晚上 三个板块，另带倒数日 / 正数日纪念日卡片；并可在“始终置顶 / 桌面层 / 普通窗口”三种显示方式间切换，所有任务自动保存；界面支持 **中文 / English** 实时切换。
 
 - 运行环境：Windows + Python 3.10 及以上（仅使用标准库 `tkinter`，**零第三方依赖**，无需 `pip install`）
 - 数据文件：同目录 `plan_data.json`（UTF-8、原子写入，改动即自动保存）
 - 界面语言：支持 **中文 / English**，在「设置」标题栏右侧点 `中文` / `EN` 一键切换，立即生效并自动保存
+- 英文说明：[English](#english) · 界面截图：[界面预览](#界面预览)
 
 ## 界面预览
+
+### 中文界面
 
 | 今日待办 · 按时间 | DDL 汇总 | 倒数日 / 正数日 |
 | :---: | :---: | :---: |
 | <img src="docs/screenshot-today.png" width="260" alt="今日待办 · 按时间"> | <img src="docs/screenshot-ddl.png" width="260" alt="DDL 汇总"> | <img src="docs/screenshot-countdown.png" width="260" alt="倒数日 / 正数日"> |
 
-> 截图使用 `plan_data.example.json` 中的演示任务生成（今日待办 / DDL 汇总 / 倒数日 三个分页），点击图片可查看原图。
+### English 界面与设置面板
+
+| 今日待办（English） | 设置面板 · 中文 | 设置面板 · English |
+| :---: | :---: | :---: |
+| <img src="docs/screenshot-today-en.png" width="240" alt="Today (English)"> | <img src="docs/screenshot-settings-zh.png" width="240" alt="设置面板（中文）"> | <img src="docs/screenshot-settings-en.png" width="240" alt="Settings (English)"> |
+
+> 截图使用 `plan_data.example.json` 中的演示任务生成（English 截图使用同一套演示任务的英文文案）；点击图片可查看原图。设置面板标题栏右侧的 `中文` / `EN` 按钮就是语言切换入口。
 
 ## 获取与启动
 
@@ -142,7 +151,10 @@ copy plan_data.example.json plan_data.json
 ├── docs/                 界面截图（README 预览用）
 │   ├── screenshot-today.png
 │   ├── screenshot-ddl.png
-│   └── screenshot-countdown.png
+│   ├── screenshot-countdown.png
+│   ├── screenshot-today-en.png
+│   ├── screenshot-settings-zh.png
+│   └── screenshot-settings-en.png
 ├── LICENSE               开源许可证（MIT）
 ├── README.md             本说明
 └── tests/
@@ -222,6 +234,17 @@ python -m unittest discover -s tests -v
 
 **6. 设置了 DDL 但在 DDL 汇总里看不到？**
 DDL 汇总只显示**未完成**且设置了截止日期的任务：把任务勾选完成后会自动从汇总中消失（取消完成会重新出现）；也可能是在别的任务上设置了 DDL——在 DDL 汇总中输入新任务会归入「长期计划」，所以在长期计划里也能找到它并修改。
+
+## English
+
+**Desktop Plan Widget** is a lightweight, always-on-desktop to-do and planner widget for Windows, built with Python and Tkinter only (no third-party dependencies).
+
+- **Tabs**: Today / Plans / Memos / DDLs / Dates (countdowns & count-ups).
+- **Features**: 1–5 star priorities with color coding, deadlines (DDL) with a combined DDL view, notes / details, a time-of-day layout (Morning / Afternoon / Evening) with drag-and-drop ordering, countdown and count-up cards, three window modes (always on top / desktop layer / normal), opacity control, lock, auto-save and single-instance protection.
+- **Bilingual UI**: switch between 中文 and English at any time via **Settings → 中文 / EN** (top-right of the Settings panel). The choice is saved in `plan_data.json` as `settings.language`.
+- **Run**: double-click `启动计划表.bat`, or run `pythonw plan_widget.py` (Windows + Python 3.10+).
+- **Tests**: `python -m unittest discover -s tests -v` runs all 41 tests.
+- **License**: MIT — see [LICENSE](LICENSE).
 
 ## 许可证
 
